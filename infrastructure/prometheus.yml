@@ -1,0 +1,15 @@
+global:
+  scrape_interval: 5s
+scrape_configs:
+  - job_name: control
+    static_configs:
+      - targets: [api:3000]
+  - job_name: storage
+    static_configs:
+      - targets: [store1:9000,store2:9000,store3:9000]
+  - job_name: expansion
+    dns_sd_configs:
+      - names: [store4]
+        type: A
+        port: 9000
+        refresh_interval: 15s

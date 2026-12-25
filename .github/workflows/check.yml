@@ -1,0 +1,17 @@
+name: check
+on: [push, pull_request]
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: 22}
+      - uses: actions/setup-go@v5
+        with: {go-version: '1.25', cache: false}
+      - run: npm ci && npm run build && npm test
+      - run: cd services && go test -race ./...
+      - run: docker compose up --build --wait
+      - run: docker compose exec -T db psql -U vault -v ON_ERROR_STOP=1 < database/check.sql
+      - run: node scripts/api.mjs && node scripts/workspace.mjs && node scripts/edges.mjs && node scripts/reset.mjs && node scripts/crash.mjs
+      - run: npx playwright install --with-deps chromium && node scripts/resume-browser.mjs && node scripts/browser.mjs

@@ -1,0 +1,37 @@
+BEGIN;
+CREATE TABLE users(id uuid primary key default gen_random_uuid(), email text unique not null, password text not null, admin boolean default false);
+CREATE TABLE orgs(id uuid primary key default gen_random_uuid(), name text not null);
+CREATE TABLE members(org uuid references orgs, uid uuid references users, primary key(org,uid));
+CREATE TABLE spaces(id uuid primary key default gen_random_uuid(), org uuid not null references orgs, name text not null);
+CREATE TABLE access(uid uuid references users, space uuid references spaces,primary key(uid,space));
+CREATE TABLE quotas(id uuid primary key, uid uuid unique references users, org uuid unique references orgs, cap bigint not null check(cap>=0), check(num_nonnulls(uid,org)=1));
+CREATE TABLE tokens(id uuid primary key default gen_random_uuid(),uid uuid not null references users, digest text unique not null,kind text not null, expires timestamptz not null);
+CREATE TABLE entries(id uuid primary key default gen_random_uuid(),uid uuid not null references users,space uuid not null references spaces,parent uuid references entries on delete cascade,name text not null,folder boolean default false,favorite boolean default false,deleted timestamptz,recent timestamptz,created timestamptz default now(),current_version uuid);
+CREATE INDEX directory ON entries(uid,space,parent);
+CREATE UNIQUE INDEX sibling ON entries(uid,space,parent,name) NULLS NOT DISTINCT WHERE deleted is null;
+CREATE TABLE versions(id uuid primary key default gen_random_uuid(),file uuid not null references entries on delete cascade,bytes bigint not null check(bytes>=0),digest text not null,created timestamptz default now(),unique(file,id));
+ALTER TABLE entries ADD FOREIGN KEY(id,current_version) REFERENCES versions(file,id) DEFERRABLE INITIALLY DEFERRED;
+CREATE TABLE chunks(id uuid primary key default gen_random_uuid(),uid uuid not null references users,digest text not null check(digest ~ '^[0-9a-f]{64}$'), bytes int not null check(bytes>0),refs bigint default 0 check(refs>=0), touched timestamptz default now(), unique(uid,digest,bytes));
+CREATE TABLE manifest(version uuid references versions on delete cascade,idx int check(idx>=0),chunk uuid not null references chunks,primary key(version,idx));
+CREATE INDEX manifest_chunk ON manifest(chunk);
+CREATE FUNCTION count_refs() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+IF TG_OP='INSERT' THEN UPDATE chunks SET refs=refs+1,touched=now() WHERE id=NEW.chunk;
+ELSE UPDATE chunks SET refs=refs-1,touched=now() WHERE id=OLD.chunk; END IF;
+RETURN NULL;
+END $$;
+CREATE TRIGGER refs AFTER INSERT OR DELETE ON manifest FOR EACH ROW EXECUTE FUNCTION count_refs();
+CREATE TABLE nodes(id text primary key,beat timestamptz default now(),stats jsonb not null,mode text default 'active' check(mode in ('active','draining','offline','removed','recovering')));
+CREATE TABLE replicas(chunk uuid references chunks on delete cascade,node text references nodes,status text check(status in ('pending','healthy','corrupt','retiring')),verified timestamptz,primary key(chunk,node));
+CREATE INDEX by_node ON replicas(node,status);
+CREATE TABLE uploads(id uuid primary key default gen_random_uuid(),uid uuid not null references users,space uuid not null references spaces,parent uuid references entries on delete set null,file uuid references entries on delete set null,name text not null,bytes bigint not null check(bytes>=0),block int not null,state text not null default 'pending' check(state in ('pending','uploading','verifying','replicating','completed','failed','cancelled','expired')),expires timestamptz default now()+interval '24 hours',created timestamptz default now());
+CREATE INDEX pending ON uploads(uid,state);
+CREATE TABLE parts(upload uuid references uploads on delete cascade,idx int check(idx>=0),chunk uuid not null references chunks,primary key(upload,idx));
+CREATE INDEX parts_chunk ON parts(chunk);
+CREATE TABLE shares(id uuid primary key default gen_random_uuid(),file uuid not null references entries on delete cascade,recipient uuid references users,token text unique,password text,expires timestamptz,remaining int check(remaining>=0),permission text check(permission in ('read','download')),check(num_nonnulls(recipient,token)=1));
+CREATE TABLE audit(id bigserial primary key,uid uuid references users,event text not null,detail jsonb,created timestamptz default now());
+CREATE TABLE jobs(id bigserial primary key,kind text not null,chunk uuid references chunks on delete set null,attempts int default 0,due timestamptz default now(),created timestamptz default now(),done timestamptz,error text);
+CREATE UNIQUE INDEX single_job ON jobs(chunk,kind) WHERE done is null;
+CREATE INDEX queue ON jobs(due) WHERE done is null;
+CREATE TABLE settings(key text primary key,value text not null);
+COMMIT;

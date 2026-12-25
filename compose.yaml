@@ -1,0 +1,120 @@
+name: chunkvault
+x-node: &node
+  build: ./services
+  image: chunkvault-store
+  mem_limit: 96m
+  restart: unless-stopped
+  healthcheck:
+    test: ["CMD","wget","-qO-","http://127.0.0.1:9000/ready"]
+    interval: 5s
+    timeout: 3s
+    retries: 10
+x-app: &app
+  image: chunkvault-app
+  build: {context: ., target: app}
+  mem_limit: 256m
+  environment: &env
+    PGHOST: db
+    PGUSER: vault
+    PGPASSWORD: ${DB_PASSWORD:-localonly}
+    SECRET: ${SECRET:-local-development-only}
+    INTERNAL: ${INTERNAL:-local-internal-only}
+    BLOCK: ${BLOCK:-4194304}
+    TIMEOUT: ${TIMEOUT:-30}
+    GRACE: ${GRACE:-3600}
+    KEEP: ${KEEP:-20}
+    TRASH: ${TRASH:-30}
+    SCAN: ${SCAN:-900}
+    THRESHOLD: ${THRESHOLD:-0.85}
+    PACE: ${PACE:-200}
+    SECURE: ${SECURE:-false}
+    RF: ${RF:-2}
+    DEV: ${DEV:-false}
+  depends_on:
+    db: {condition: service_healthy}
+    cache: {condition: service_healthy}
+  healthcheck:
+    test: ["CMD","wget","-qO-","http://127.0.0.1:3000/ready"]
+    interval: 5s
+    timeout: 4s
+    retries: 12
+services:
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    profiles: [monitoring]
+    mem_limit: 256m
+    ports: ["127.0.0.1:9190:9090"]
+    volumes: [./infrastructure/prometheus.yml:/etc/prometheus/prometheus.yml:ro, telemetry:/prometheus]
+    command: ["--config.file=/etc/prometheus/prometheus.yml","--storage.tsdb.retention.time=1d"]
+  grafana:
+    image: grafana/grafana:12.1.0
+    profiles: [monitoring]
+    mem_limit: 256m
+    ports: ["127.0.0.1:3100:3000"]
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:-change-me-local}
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+    volumes: [./infrastructure/grafana:/etc/grafana/provisioning:ro, charts:/var/lib/grafana]
+  mail:
+    image: axllent/mailpit:v1.27
+    ports: ['127.0.0.1:8027:8025']
+    mem_limit: 64m
+  db:
+    image: postgres:16-alpine
+    mem_limit: 256m
+    environment:
+      POSTGRES_USER: vault
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-localonly}
+    volumes: [meta:/var/lib/postgresql/data, ./database:/docker-entrypoint-initdb.d:ro]
+    healthcheck:
+      test: ["CMD","pg_isready","-U","vault"]
+      interval: 3s
+      retries: 15
+  cache:
+    image: redis:7-alpine
+    mem_limit: 64m
+    command: redis-server --maxmemory 32mb --maxmemory-policy allkeys-lru
+    healthcheck:
+      test: ["CMD","redis-cli","ping"]
+      interval: 4s
+  api: *app
+  worker:
+    <<: *app
+    command: ["node","--import","tsx","apps/worker.ts"]
+    mem_limit: 192m
+  store1:
+    <<: *node
+    volumes: [disk1:/data]
+    environment: {ID: store1, INTERNAL: "${INTERNAL:-local-internal-only}", DEV: "${DEV:-false}", HEARTBEAT: "${HEARTBEAT:-5}", READS: "${READS:-6}", WRITES: "${WRITES:-3}", CAPACITY: "${CAPACITY:-10737418240}"}
+  store2:
+    <<: *node
+    volumes: [disk2:/data]
+    environment: {ID: store2, INTERNAL: "${INTERNAL:-local-internal-only}", DEV: "${DEV:-false}", HEARTBEAT: "${HEARTBEAT:-5}", READS: "${READS:-6}", WRITES: "${WRITES:-3}", CAPACITY: "${CAPACITY:-10737418240}"}
+  store3:
+    <<: *node
+    volumes: [disk3:/data]
+    environment: {ID: store3, INTERNAL: "${INTERNAL:-local-internal-only}", DEV: "${DEV:-false}", HEARTBEAT: "${HEARTBEAT:-5}", READS: "${READS:-6}", WRITES: "${WRITES:-3}", CAPACITY: "${CAPACITY:-10737418240}"}
+  store4:
+    <<: *node
+    volumes: [disk4:/data]
+    environment: {ID: store4, INTERNAL: "${INTERNAL:-local-internal-only}", DEV: "${DEV:-false}", HEARTBEAT: "${HEARTBEAT:-5}", READS: "${READS:-6}", WRITES: "${WRITES:-3}", CAPACITY: "${CAPACITY:-10737418240}"}
+    profiles: [expansion]
+  web:
+    build: {context: ., target: web}
+    mem_limit: 64m
+    depends_on: [api]
+    ports: ["127.0.0.1:5180:80"]
+    volumes: [./infrastructure/nginx.conf:/etc/nginx/conf.d/default.conf:ro]
+    healthcheck:
+      test: ["CMD","wget","-qO-","http://127.0.0.1/api/ready"]
+      interval: 5s
+      retries: 12
+volumes:
+  telemetry:
+  charts:
+  meta:
+  disk1:
+  disk2:
+  disk3:
+  disk4:

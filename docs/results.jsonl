@@ -1,0 +1,9 @@
+{"profile":"default","size":1,"parallel":1,"clients":1,"uploadMs":590,"downloadMs":42,"saved":0}
+{"profile":"default","size":10,"parallel":1,"clients":1,"uploadMs":7129,"downloadMs":376,"saved":0}
+{"profile":"default","size":10,"parallel":3,"clients":1,"uploadMs":1702,"downloadMs":341,"saved":0}
+{"profile":"default","size":10,"parallel":2,"clients":2,"uploadMs":6023,"downloadMs":409,"saved":0}
+{"profile":"default","size":100,"parallel":3,"clients":1,"uploadMs":38579,"downloadMs":3518,"saved":104857600}
+{"profile":"three-nodes","size":1,"parallel":1,"clients":1,"uploadMs":210,"downloadMs":34,"saved":0}
+{"profile":"three-nodes","size":10,"parallel":1,"clients":1,"uploadMs":788,"downloadMs":336,"saved":0}
+{"profile":"three-nodes","size":10,"parallel":3,"clients":1,"uploadMs":825,"downloadMs":186,"saved":0}
+{"profile":"three-nodes","size":10,"parallel":2,"clients":2,"uploadMs":1204,"downloadMs":371,"saved":0}

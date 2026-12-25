@@ -1,0 +1,299 @@
+{
+  "title": "ChunkVault · Operations",
+  "uid": "vault",
+  "schemaVersion": 39,
+  "refresh": "5s",
+  "time": {
+    "from": "now-30m",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "id": 1,
+      "title": "HTTP latency · seconds",
+      "type": "timeseries",
+      "datasource": {
+        "uid": "cv",
+        "type": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.5,sum by(le)(rate(vault_latency_seconds_bucket[2m])))",
+          "refId": "A"
+        },
+        {
+          "expr": "histogram_quantile(0.95,sum by(le)(rate(vault_latency_seconds_bucket[2m])))",
+          "refId": "B"
+        },
+        {
+          "expr": "histogram_quantile(0.99,sum by(le)(rate(vault_latency_seconds_bucket[2m])))",
+          "refId": "C"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "Transfer bytes per second",
+      "type": "timeseries",
+      "datasource": {
+        "uid": "cv",
+        "type": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "expr": "rate(vault_bytes_total[1m])",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "Active transfers",
+      "type": "timeseries",
+      "datasource": {
+        "uid": "cv",
+        "type": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "expr": "vault_downloads",
+          "refId": "A"
+        },
+        {
+          "expr": "vault_uploads",
+          "refId": "B"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "title": "Nodes and disk utilization",
+      "type": "timeseries",
+      "datasource": {
+        "uid": "cv",
+        "type": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "expr": "vault_available",
+          "refId": "A"
+        },
+        {
+          "expr": "vault_utilization",
+          "refId": "B"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "title": "Replica health",
+      "type": "timeseries",
+      "datasource": {
+        "uid": "cv",
+        "type": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 16,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "expr": "vault_healthy",
+          "refId": "A"
+        },
+        {
+          "expr": "vault_under",
+          "refId": "B"
+        },
+        {
+          "expr": "vault_incidents",
+          "refId": "C"
+        },
+        {
+          "expr": "vault_chunks"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "title": "Worker backlog",
+      "type": "timeseries",
+      "datasource": {
+        "uid": "cv",
+        "type": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 16,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "expr": "vault_queue",
+          "refId": "A"
+        },
+        {
+          "expr": "vault_migrating",
+          "refId": "B"
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "title": "Repair and wait · seconds",
+      "type": "timeseries",
+      "datasource": {
+        "uid": "cv",
+        "type": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 24,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "expr": "vault_recovery_seconds",
+          "refId": "A"
+        },
+        {
+          "expr": "vault_delay_seconds",
+          "refId": "B"
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "title": "Deduplication ratio",
+      "type": "timeseries",
+      "datasource": {
+        "uid": "cv",
+        "type": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 24,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "expr": "vault_dedup_ratio",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "title": "HTTP errors per second",
+      "type": "timeseries",
+      "datasource": {
+        "uid": "cv",
+        "type": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 32,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "expr": "rate(vault_latency_seconds_count{result=\"error\"}[1m])",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 10,
+      "title": "Cache hit fraction",
+      "type": "timeseries",
+      "datasource": {
+        "uid": "cv",
+        "type": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 32,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "expr": "sum(rate(vault_cache_total{result=\"hit\"}[2m]))/sum(rate(vault_cache_total[2m]))",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 11,
+      "title": "Process memory",
+      "type": "timeseries",
+      "datasource": {
+        "uid": "cv",
+        "type": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 40,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "expr": "process_resident_memory_bytes",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 12,
+      "title": "Node traffic",
+      "type": "timeseries",
+      "datasource": {
+        "uid": "cv",
+        "type": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 40,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "expr": "rate(node_bytes_total[1m])",
+          "refId": "A"
+        }
+      ]
+    }
+  ]
+}
